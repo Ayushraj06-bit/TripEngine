@@ -64,6 +64,7 @@ sudo infra/deploy/generate-secrets.sh          # into /etc/rideflow/secrets
 - **Who can read them:** root and group 10001 - the user the backend image runs as, and the group
   Grafana is given. Nobody else. (Readable by root alone, the backend could not start.)
 - **Running it again:** safe. An existing secret is never replaced.
+- **Without them:** the backend refuses to start, and says which are missing.
 
 The signing key is the one secret whose loss logs everyone out: back it up with the database.
 
@@ -103,7 +104,8 @@ The images are private: `docker login ghcr.io` with a token that can read packag
 docker compose -f infra/deploy/compose.yml up -d --wait
 ```
 
-- **[`Caddyfile`](../infra/deploy/Caddyfile):** HTTPS for the domain, plain HTTP redirected. Each
+- **[`Caddyfile`](../infra/deploy/Caddyfile):** HTTPS for the domain, plain HTTP redirected, and
+  HSTS and the browser security headers on every answer (`docs/security.md`, A05). Each
   backend is health-checked on `/readyz` every two seconds, and a request that reaches one just as
   it stops is retried on the other.
 - **Redis keeps no backups on purpose:** positions, offers and quotes are minutes old by nature, and
