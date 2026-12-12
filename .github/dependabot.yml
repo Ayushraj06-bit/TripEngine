@@ -19,6 +19,14 @@ updates:
           - "com.redis:testcontainers-redis"
           - "org.awaitility*"
 
+  # The web app, pinned to exact versions in package.json.
+  - package-ecosystem: npm
+    directory: "/Frontend"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
