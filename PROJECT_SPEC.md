@@ -201,7 +201,7 @@ Every key has a TTL, except the GEO sets and `drivers:lastseen`, which the stale
 | `surge:{cell}` | String | current multiplier | 90 s (fails safe to 1.0) |
 | `surge:demand:{cell}:{epochMinute}` | Counter | ride requests per minute | 10 min |
 | `trip:route:{tripId}` | List | route points during a trip (capped with LTRIM) | 6 h |
-| `trip:seq:{tripId}` | Counter | increasing sequence number for real-time messages of a trip | 24 h |
+| `trip:seq:{tripId}` | Counter | increasing sequence number for real-time messages of a trip, never below Redis' clock in ms | 24 h |
 | `rt:events` | Pub/Sub channel | cross-instance real-time fan-out | n/a |
 
 ---

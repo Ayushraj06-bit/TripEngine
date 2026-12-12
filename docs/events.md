@@ -261,8 +261,9 @@ Every message has the same envelope:
 {"type": "TripStarted", "tripId": "...", "seq": 7, "sentAt": "2026-10-03T10:15:00Z", "payload": {}}
 ```
 
-`seq` increases strictly per trip, across instances. It is null for messages
-that are not about a trip.
+`seq` increases strictly per trip, across instances and through a Redis restart:
+it is never below Redis' clock in milliseconds, so it is large and not
+consecutive. It is null for messages that are not about a trip.
 
 | Destination | Type | Sent by | To | Payload |
 |---|---|---|---|---|

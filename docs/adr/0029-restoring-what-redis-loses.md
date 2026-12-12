@@ -37,4 +37,4 @@ to a demo left off for a day.
   route, and flagged for a human.
 - A route long enough to be trimmed (`route-max-points`) has lost its start too, and is treated alike.
 - **Not lost:** the surge kill switch and overrides, which moved to PostgreSQL (ADR 0014).
-- **Not restored:** each trip's message numbers (ADR 0011). The runbook says what to do about it.
+- **Need no restoring:** each trip's message numbers, which carry on from Redis' clock (ADR 0011).

@@ -56,8 +56,9 @@ How it works:
   Spring delivers to every session of that user, so a phone and a laptop both
   receive. If the user has no session here, the message is dropped. That is
   normal: it is being delivered somewhere else, or nowhere.
-- Messages about a trip carry `seq`, from `INCR trip:seq:{tripId}` (24 h TTL,
-  set in the same Lua script). Redis numbers them, not an instance, so they are
+- Messages about a trip carry `seq`, from `trip:seq:{tripId}` (24 h TTL, set
+  in the same Lua script): one more than the last, and never less than Redis'
+  clock in milliseconds. Redis numbers them, not an instance, so they are
   strictly increasing even when two instances send for the same trip. Pub/Sub
   does not guarantee order across publishers, and a client may reconnect and
   re-read. A client keeps the highest `seq` it has seen per trip **and
@@ -108,8 +109,13 @@ message.
   numbers.
 - Losing Redis stops real-time delivery but not the product. Bookings, matching
   recovery and the REST reads all still work.
-- If Redis comes back empty, `trip:seq:{tripId}` starts again at 1. A client that stayed open keeps
-  its highest `seq` and ignores pushes until the numbers pass it. Its REST reads stay right.
+- If Redis comes back empty, or with an older copy, `trip:seq:{tripId}` carries on from Redis'
+  clock, past the numbers it gave before: a trip sends far fewer than one message a millisecond.
+  A client that stayed open keeps up. Only a counter lost while Redis' clock is also set back
+  could go lower. Until 2026-12-13 it started again at 1, and an open client ignored pushes until
+  the numbers passed what it had seen.
+- The numbers are large and not consecutive, so a client cannot count missed messages by them. It
+  could not before either: one counter numbers both destinations.
 - `infra/docker-compose.scale.yml` runs two instances behind nginx with plain
   round robin and no sticky sessions. The runbook shows how to watch a message
   cross from one to the other.
