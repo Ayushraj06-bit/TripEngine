@@ -89,7 +89,9 @@ The proof:
   (`notification/internal/RedisRealtimePublisher.java`, `LocalDelivery.java`).
 - **What it rules out:** sticky sessions and an external broker. Any number of instances work behind
   plain round robin.
-- **Ordering:** a per-trip sequence number (`trip:seq:{tripId}`) lets a client spot a gap.
+- **Ordering:** a per-trip sequence number (`trip:seq:{tripId}`) lets a client drop a message older
+  than one it has shown. It cannot spot a gap: one counter numbers both trip updates and positions,
+  and the numbers follow Redis' clock, so they are not consecutive.
 - **Resync:** WebSocket is best effort, and every client re-reads `GET /api/v1/trips/active` after
   reconnecting.
 - **More:** [ADR 0011](adr/0011-realtime-fan-out-over-redis-pub-sub.md).
