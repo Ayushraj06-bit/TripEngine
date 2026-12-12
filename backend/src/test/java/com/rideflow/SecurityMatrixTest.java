@@ -138,6 +138,32 @@ class SecurityMatrixTest {
             "/api/v1/admin/drivers/" + UUID.randomUUID() + "/approve",
             Caller.ADMIN,
             404),
+        row(
+            HttpMethod.POST,
+            "/api/v1/admin/drivers/" + UUID.randomUUID() + "/approve",
+            Caller.RIDER,
+            403),
+        // Missing until the December 2026 audit.
+        row(
+            HttpMethod.POST,
+            "/api/v1/admin/drivers/" + UUID.randomUUID() + "/reject",
+            Caller.ANONYMOUS,
+            401),
+        row(
+            HttpMethod.POST,
+            "/api/v1/admin/drivers/" + UUID.randomUUID() + "/reject",
+            Caller.RIDER,
+            403),
+        row(
+            HttpMethod.POST,
+            "/api/v1/admin/drivers/" + UUID.randomUUID() + "/reject",
+            Caller.DRIVER,
+            403),
+        row(
+            HttpMethod.POST,
+            "/api/v1/admin/drivers/" + UUID.randomUUID() + "/reject",
+            Caller.ADMIN,
+            404),
 
         // --- nearby drivers (Phase 2): RIDER only, and anonymous callers never ---
         row(HttpMethod.GET, NEARBY, Caller.ANONYMOUS, 401),
