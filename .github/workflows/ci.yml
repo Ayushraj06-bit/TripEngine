@@ -101,6 +101,11 @@ jobs:
       - name: Install
         run: npm ci
 
+      # What reaches the browser, at high severity or worse. Development tools are left to
+      # Dependabot: an advisory in a linter should not stop a release.
+      - name: No vulnerable production packages
+        run: npm audit --omit=dev --audit-level=high
+
       # The committed types are exactly what the committed API snapshot generates.
       - name: API types match the snapshot
         run: npm run api:types && git diff --exit-code src/api/schema.d.ts
