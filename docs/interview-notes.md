@@ -289,9 +289,13 @@ rather than a rewrite.
 ### 23. How do you keep secrets and personal data safe?
 
 - **Secrets:** never in the repository.
-  - **Production:** files mounted as a config tree.
+  - **Production:** files mounted as a config tree. Without them it refuses to start, naming what
+    is missing: two instances with keys of their own would refuse each other's sign-ins.
   - **The demo:** a container generates them on first start.
   - **Development:** without keys, an instance generates ephemeral ones and warns.
+- **What admins do:** every admin write is a row in PostgreSQL that triggers keep anyone from
+  changing or removing: who, what, the answer, from where, when. One interceptor writes it for every
+  admin endpoint, so a new one cannot forget ([ADR 0030](adr/0030-recording-admin-actions.md)).
 - **Logs:** phone numbers are masked to the last four digits, and tokens, passwords and OTPs never
   appear. `LogMaskingIntegrationTest` runs a whole trip and searches the log for each.
 - **Redis:** rate-limit keys are hashed, so phone numbers are not readable there either.
