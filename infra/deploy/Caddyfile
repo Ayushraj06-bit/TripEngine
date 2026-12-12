@@ -1,6 +1,19 @@
 # HTTPS for RIDEFLOW_DOMAIN (infra/deploy/.env), with a certificate Caddy obtains and renews from
 # Let's Encrypt; plain HTTP is redirected. For "localhost", as in CI, Caddy uses its own local CA.
 {$RIDEFLOW_DOMAIN} {
+	# On every response, applied as it is written so the backend's own cannot be missed.
+	header {
+		defer
+		# As Spring Security sends it, now also on what Spring does not serve. No preload: hard to undo.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		# Only the origin to other sites: OpenStreetMap's tiles, on the live map, need a Referer.
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# Nothing served here needs these. A web app served here later needs geolocation=(self).
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		# Only where the backend set none: the live map's own policy stays as it is.
+		?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+	}
 	reverse_proxy backend-1:8080 backend-2:8080 {
 		lb_policy round_robin
 		# An instance stopping for an upgrade is noticed within two seconds...
