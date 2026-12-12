@@ -159,6 +159,31 @@ Readiness goes DOWN while PostgreSQL or Redis does not answer: every call to the
 few seconds (Redis 1 s, a database connection 3 s, a statement 10 s). Liveness does not depend on
 them, so an orchestrator stops sending traffic instead of restarting a healthy process.
 
+### What an admin did
+
+Every admin's write to the admin API is a row of `admin_actions`, failed ones included
+([ADR 0030](adr/0030-recording-admin-actions.md)). There is no screen for it; ask PostgreSQL:
+
+```bash
+# The demo; on the VM: docker compose -f infra/deploy/compose.yml exec postgres psql -U rideflow rideflow
+docker exec -it rideflow-postgres psql -U rideflow rideflow
+```
+
+```sql
+-- The last day, newest first. The path names the target: a driver, a payment, a surge cell.
+SELECT occurred_at, actor_id, method, path, status, ip
+FROM admin_actions
+WHERE occurred_at > now() - interval '1 day'
+ORDER BY occurred_at DESC;
+```
+
+- **Who `actor_id` is:** `SELECT phone, name FROM users WHERE id = '...'`. Show the phone masked
+  to its last four digits anywhere it is copied.
+- **Rows cannot be changed or removed,** by anyone: the database refuses with "admin_actions is
+  append-only". Correct a wrong action with another action.
+- **An ERROR line "Could not record admin action"** means the action was taken but the row was not
+  written. The line carries the same facts: keep it.
+
 ## Common problems
 
 ### `verify` fails with "Could not find a valid Docker environment"
