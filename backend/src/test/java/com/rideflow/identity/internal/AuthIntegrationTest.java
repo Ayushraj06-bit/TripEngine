@@ -215,6 +215,58 @@ class AuthIntegrationTest {
     }
   }
 
+  /**
+   * BCrypt reads 72 bytes at most, and a password of 72 characters can be three times that. Bean
+   * Validation counts characters, so the bytes are counted again: an answer, never a 500.
+   */
+  @Nested
+  class PasswordsLongerThan72Bytes {
+
+    private static final String SEVENTY_TWO_BYTES = "€".repeat(24);
+    private static final String NINETY_BYTES = "€".repeat(30);
+
+    private org.springframework.test.web.servlet.ResultActions send(String path, String password)
+        throws Exception {
+      return mockMvc.perform(
+          post(path)
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(
+                  """
+                  {"phone":"%s","name":"Asha","password":"%s"}"""
+                      .formatted(PHONE, password)));
+    }
+
+    @Test
+    void registersWithExactly72() throws Exception {
+      send("/api/v1/auth/register/rider", SEVENTY_TWO_BYTES).andExpect(status().isCreated());
+
+      assertThat(auth.login(PHONE, SEVENTY_TWO_BYTES).accessToken()).isNotBlank();
+    }
+
+    @Test
+    void refusesToRegisterWithMore() throws Exception {
+      send("/api/v1/auth/register/rider", NINETY_BYTES)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("PASSWORD_TOO_LONG"));
+
+      assertThat(users.findByPhone(PHONE)).isEmpty();
+    }
+
+    /** No account can have one, so it is only a wrong password, for a number known or not. */
+    @Test
+    void refusesALoginWithMoreAsAWrongPassword() throws Exception {
+      registerRider();
+
+      send("/api/v1/auth/login", NINETY_BYTES)
+          .andExpect(status().isUnauthorized())
+          .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+      jdbc.execute("TRUNCATE refresh_tokens, vehicles, drivers, users CASCADE");
+      send("/api/v1/auth/login", NINETY_BYTES)
+          .andExpect(status().isUnauthorized())
+          .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+    }
+  }
+
   @Nested
   class Login {
 

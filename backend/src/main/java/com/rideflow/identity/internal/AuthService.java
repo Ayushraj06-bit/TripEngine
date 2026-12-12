@@ -5,6 +5,7 @@ import com.rideflow.identity.Role;
 import com.rideflow.shared.BusinessException;
 import com.rideflow.shared.IdGenerator;
 import com.rideflow.shared.KeyedRateLimiter;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,6 +36,9 @@ public class AuthService {
 
   /** One code for a wrong phone and a wrong password, so neither can be probed. */
   private static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
+
+  /** All BCrypt reads of a password. */
+  private static final int MAX_PASSWORD_BYTES = 72;
 
   private final UserRepository users;
   private final RefreshTokenRepository refreshTokens;
@@ -90,6 +94,13 @@ public class AuthService {
    */
   public Tokens register(String rawPhone, String name, String rawPassword, Role role) {
     String phone = PhoneNumber.normalise(rawPhone);
+    // BCrypt refuses more than 72 bytes, and the request's limit counts characters: "€" is three.
+    if (rawPassword.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+      throw new BusinessException(
+          "PASSWORD_TOO_LONG",
+          HttpStatus.BAD_REQUEST,
+          "The password is too long: use fewer characters, or fewer accented ones and symbols");
+    }
     String passwordHash = passwordEncoder.encode(rawPassword);
 
     return transactions.execute(
