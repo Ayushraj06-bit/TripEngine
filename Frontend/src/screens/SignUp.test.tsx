@@ -89,6 +89,21 @@ describe('creating an account', () => {
     expect(screen.getByLabelText('Phone number')).toHaveValue('+91 98765 43210');
   });
 
+  it('counts the password’s bytes before sending it', async () => {
+    const user = userEvent.setup();
+    renderApp('/sign-up');
+    await user.type(await screen.findByLabelText('Name'), 'Asha Rao');
+    await user.type(screen.getByLabelText('Phone number'), '98765 43210');
+    // 30 characters, 90 bytes.
+    await user.type(screen.getByLabelText('Password'), '€'.repeat(30));
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+      expect.stringContaining('This password is too long.'),
+    );
+    expect(seen).toHaveLength(0);
+  });
+
   it('says under the password when it is too long for the server', async () => {
     server.use(http.post('/api/v1/auth/register/:role', () => problem(400, 'PASSWORD_TOO_LONG')));
     const user = userEvent.setup();

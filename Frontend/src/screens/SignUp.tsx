@@ -60,6 +60,9 @@ export function SignUp() {
     if (!preview.ok) found.phone = preview.reason;
     if (password.length < 8 || password.length > 72)
       found.password = `Use ${PASSWORD_RULE.toLowerCase()}`;
+    // 72 characters can still be more than the 72 bytes the server takes: "€" is three.
+    else if (new TextEncoder().encode(password).length > 72)
+      found.password = describeError(new ApiError(400, 'PASSWORD_TOO_LONG', undefined)).message;
     return found;
   }
 
