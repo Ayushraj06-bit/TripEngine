@@ -143,6 +143,13 @@ docker compose -f infra/deploy/compose.yml up -d --wait
 - a disruption budget, and a horizontal autoscaler on CPU
 - PostgreSQL, Redis and Kafka assumed managed, outside the cluster
 
+**No edge in the manifests.** The cluster's own ingress or load balancer terminates TLS, and must
+do what Caddy does on the VM: redirect plain HTTP, and set HSTS and the browser security headers
+([`Caddyfile`](../infra/deploy/Caddyfile) has the values, and `docs/security.md`, A05, why each).
+It must pass `X-Forwarded-For` and `X-Forwarded-Proto` from a private address: the backend trusts
+them from nowhere else, and without them the refresh cookie loses `Secure` and rate limits see the
+proxy as one client.
+
 **Run every night on a real cluster** (nightly job `kubernetes`): kind, with the stores inside it
 ([`infra/k8s-kind/`](../infra/k8s-kind/)) and the manifests otherwise unchanged. The job checks that
 both replicas become ready, that they run as uid 10001 and cannot write their filesystem, that the
