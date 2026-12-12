@@ -168,7 +168,7 @@ and the end-to-end, chaos, demo and web app journeys every night.
 ## Read more
 
 - [PROJECT_SPEC.md](PROJECT_SPEC.md): scope, architecture, domain rules, standards
-- [Architecture decisions](docs/adr/): twenty-nine ADRs, from the modular monolith to
-  restoring what Redis loses
+- [Architecture decisions](docs/adr/): thirty ADRs, from the modular monolith to
+  recording what admins do
 - [Event catalog](docs/events.md) · [Runbook](docs/runbook.md) · [Security review](docs/security.md)
 - [Performance](docs/performance.md) · [Deployment](docs/deploy.md) · [Development](docs/development.md)
