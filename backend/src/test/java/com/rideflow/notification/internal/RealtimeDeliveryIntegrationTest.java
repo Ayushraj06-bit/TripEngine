@@ -21,7 +21,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.LongStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -64,7 +63,7 @@ class RealtimeDeliveryIntegrationTest {
   @Nested
   class Sequence {
 
-    /** Two instances numbering one trip's messages at once: 1 to 1000, each once, in order. */
+    /** Two instances numbering one trip's messages at once: 1000 numbers, each once, in order. */
     @Test
     void risesStrictlyForATripAcrossInstances() throws Exception {
       UUID tripId = UUID.randomUUID();
@@ -97,20 +96,52 @@ class RealtimeDeliveryIntegrationTest {
           assertThat(seen).isSorted().doesNotHaveDuplicates();
           all.addAll(seen);
         }
-        assertThat(all)
-            .containsExactlyInAnyOrderElementsOf(LongStream.rangeClosed(1, 1_000).boxed().toList());
+        assertThat(all).hasSize(1_000).doesNotHaveDuplicates();
       }
       assertThat(redis.getExpire(TripSequence.key(tripId))).isPositive();
     }
 
+    /** Redis restarted empty: a client still open on the trip must not take what follows as old. */
     @Test
-    void startsAgainAtOneForEachTrip() {
+    void keepsRisingWhenRedisLosesTheCounter() throws Exception {
       TripSequence sequence = new TripSequence(redis, tripSequenceScript, properties);
-      UUID first = UUID.randomUUID();
-      sequence.next(first);
-      sequence.next(first);
+      UUID tripId = UUID.randomUUID();
+      sequence.next(tripId);
+      long last = sequence.next(tripId);
 
-      assertThat(sequence.next(UUID.randomUUID())).isOne();
+      redis.delete(TripSequence.key(tripId));
+      // A restart takes seconds; a few milliseconds are enough for Redis' clock to pass `last`.
+      Thread.sleep(5);
+
+      assertThat(sequence.next(tripId)).isGreaterThan(last);
+    }
+
+    /** Back older, as from a replica that had not caught up. */
+    @Test
+    void keepsRisingWhenTheCounterComesBackOlder() throws Exception {
+      TripSequence sequence = new TripSequence(redis, tripSequenceScript, properties);
+      UUID tripId = UUID.randomUUID();
+      long first = sequence.next(tripId);
+      sequence.next(tripId);
+      long last = sequence.next(tripId);
+
+      redis.opsForValue().set(TripSequence.key(tripId), Long.toString(first));
+      Thread.sleep(5);
+
+      assertThat(sequence.next(tripId)).isGreaterThan(last);
+    }
+
+    /** Ahead of Redis' clock, as after Redis' clock was set back: one more, still. */
+    @Test
+    void countsOnFromACounterAheadOfTheClock() {
+      TripSequence sequence = new TripSequence(redis, tripSequenceScript, properties);
+      UUID tripId = UUID.randomUUID();
+      long ahead = System.currentTimeMillis() + Duration.ofDays(1).toMillis();
+      redis.opsForValue().set(TripSequence.key(tripId), Long.toString(ahead));
+
+      assertThat(sequence.next(tripId)).isEqualTo(ahead + 1);
+      assertThat(sequence.next(tripId)).isEqualTo(ahead + 2);
+      assertThat(redis.getExpire(TripSequence.key(tripId))).isPositive();
     }
   }
 
@@ -192,10 +223,11 @@ class RealtimeDeliveryIntegrationTest {
       Delivered toRider = real(onInstanceA).getFirst();
       assertThat(toRider.destination()).isEqualTo("/user/" + rider + "/queue/driver-location");
       assertThat(toRider.envelope())
-          .contains("\"type\":\"DRIVER_LOCATION\"", "\"tripId\":\"" + tripId + "\"", "\"seq\":1");
+          .contains("\"type\":\"DRIVER_LOCATION\"", "\"tripId\":\"" + tripId + "\"");
       Delivered toDriver = real(onInstanceB).getFirst();
       assertThat(toDriver.destination()).isEqualTo("/user/" + driver + "/queue/trip-updates");
-      assertThat(toDriver.envelope()).contains("\"seq\":2");
+      // One counter for the trip, whichever destination.
+      assertThat(seqOf(toDriver)).isGreaterThan(seqOf(toRider));
     }
 
     @Test
@@ -228,9 +260,20 @@ class RealtimeDeliveryIntegrationTest {
 
       await().atMost(EVENTUALLY).until(() -> real(onInstanceA).size() == 2);
       assertThat(real(onInstanceA))
-          .extracting(Delivered::envelope)
-          .anySatisfy(e -> assertThat(e).contains("\"type\":\"Reserved\"", "\"seq\":1"))
-          .anySatisfy(e -> assertThat(e).contains("\"type\":\"Later\"", "\"seq\":2"));
+          .anySatisfy(
+              d -> {
+                assertThat(d.envelope()).contains("\"type\":\"Reserved\"");
+                assertThat(seqOf(d)).isEqualTo(reserved);
+              })
+          .anySatisfy(
+              d -> {
+                assertThat(d.envelope()).contains("\"type\":\"Later\"");
+                assertThat(seqOf(d)).isGreaterThan(reserved);
+              });
+    }
+
+    private long seqOf(Delivered delivered) {
+      return json.readTree(delivered.envelope()).get("seq").asLong();
     }
   }
 }

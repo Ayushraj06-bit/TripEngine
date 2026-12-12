@@ -597,11 +597,16 @@ class LocationIngestIntegrationTest {
       await()
           .atMost(Duration.ofSeconds(10))
           .until(() -> toRider("/queue/driver-location").size() == 2);
-      Map<String, Object> first = toRider("/queue/driver-location").getFirst();
+      List<Map<String, Object>> positions = toRider("/queue/driver-location");
+      // Numbered by the trip's counter, each apart.
+      assertThat(positions)
+          .extracting(p -> ((Number) p.get("seq")).longValue())
+          .doesNotHaveDuplicates()
+          .contains(Long.parseLong(redis.opsForValue().get("trip:seq:" + tripId)));
+      Map<String, Object> first = positions.getFirst();
       assertThat(first)
           .containsEntry("type", "DRIVER_LOCATION")
-          .containsEntry("tripId", tripId.toString())
-          .containsEntry("seq", 1);
+          .containsEntry("tripId", tripId.toString());
       Map<String, Object> position = (Map<String, Object>) first.get("payload");
       // 1 km straight, 1.3 km by road, at 22 km/h: 213 s to the pickup.
       assertThat(position).containsEntry("phase", "TO_PICKUP").containsEntry("etaSeconds", 213);

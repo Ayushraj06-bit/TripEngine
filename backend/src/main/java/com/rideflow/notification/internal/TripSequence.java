@@ -15,6 +15,9 @@ import org.springframework.stereotype.Component;
  * <p>Redis {@code INCR} rather than a counter in memory, because a trip's messages come from every
  * instance - the rider's cancel lands on one, the driver's next position on another - and a client
  * can only drop stragglers if the numbers rise across all of them.
+ *
+ * <p>Never below Redis' clock in milliseconds, so they keep rising when Redis loses the counter:
+ * starting again at 1, they would be ignored by every client still open on the trip.
  */
 @Component
 class TripSequence {
@@ -36,7 +39,7 @@ class TripSequence {
     return "trip:seq:" + tripId;
   }
 
-  /** The next number for this trip: 1, 2, 3, never repeated, whichever instance asks. */
+  /** The next number for this trip: higher than the last, whichever instance asks. */
   long next(UUID tripId) {
     return redis.execute(tripSequenceScript, List.of(key(tripId)), Long.toString(ttl.toMillis()));
   }

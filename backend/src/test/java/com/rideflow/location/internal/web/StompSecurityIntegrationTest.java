@@ -478,9 +478,9 @@ class StompSecurityIntegrationTest {
           "/queue/trip-updates",
           RealtimeMessage.forTrip("TripStarted", UUID.randomUUID(), java.util.Map.of()));
 
-      for (CompletableFuture<String> sink : received) {
-        assertThat(sink.get(EVENTUALLY.toSeconds(), TimeUnit.SECONDS)).contains("\"seq\":1");
-      }
+      String onPhone = received.get(0).get(EVENTUALLY.toSeconds(), TimeUnit.SECONDS);
+      assertThat(onPhone).contains("\"type\":\"TripStarted\"");
+      assertThat(received.get(1).get(EVENTUALLY.toSeconds(), TimeUnit.SECONDS)).isEqualTo(onPhone);
     }
 
     @Test
