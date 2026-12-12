@@ -6,7 +6,7 @@ RideFlow against the OWASP Top 10 (2021), done in Phase 10 on 2026-10-22. For ea
 - what was changed, and the test that keeps it changed
 
 Findings fixed in earlier phases are listed where they belong, so the page shows the whole
-picture.
+picture. So are those of the audit on 2026-12-13, each marked *December 2026*.
 
 | Category | Verdict | Changed in Phase 10 |
 |---|---|---|
@@ -15,7 +15,7 @@ picture.
 | A03 Injection | Sound | None |
 | A04 Insecure design | Sound | `sim` profile refused alongside `prod` |
 | A05 Security misconfiguration | Fixed | Actuator on an internal port; Swagger off in prod; live map CSP |
-| A06 Vulnerable components | Fixed | Tomcat, Jackson and lz4-java upgraded past known CVEs |
+| A06 Vulnerable components | Fixed | Tomcat, Jackson, lz4-java, OpenTelemetry and snappy-java upgraded past known CVEs |
 | A07 Authentication failures | Fixed | Login time no longer reveals which phone numbers are registered |
 | A08 Integrity failures | Fixed | Maven wrapper checks the distribution's checksum |
 | A09 Logging and monitoring | Sound, one accepted risk | Log-masking test; alerts |
@@ -27,7 +27,7 @@ picture.
 - Every endpoint states its roles with `@PreAuthorize`. Who the caller is always comes from the
   JWT subject, never from the request (PROJECT_SPEC section 10).
 - Another user's trip answers 404, so its existence is not revealed.
-- `SecurityMatrixTest` checks every endpoint against every kind of caller: 114 combinations.
+- `SecurityMatrixTest` checks every endpoint against every kind of caller: 122 combinations. It also fails when a route has no row, unless it is listed with the reason it needs none (open to anyone, off in production, or test-only).
 - STOMP clients may send only to their role's `/app` destinations and subscribe only to their
   own `/user/queue/**`. The admin live-map topic is ADMIN-only (`StompSecurityIntegrationTest`).
 
@@ -49,9 +49,12 @@ default). Apps and the simulator send no `Origin` header and are unaffected.
 
 **Deployment duties** (`docs/runbook.md`):
 - **Keys:** set `RIDEFLOW_RSA_PRIVATE_KEY`/`PUBLIC_KEY` and `RIDEFLOW_GATEWAY_WEBHOOK_SECRET`. Without
-  them each process makes its own and logs a warning, so a restart signs everyone out.
+  them each process makes its own and logs a warning, so a restart signs everyone out. Under `prod`
+  it refuses to start instead, naming what is missing (`ProdSecretsGuard`, December 2026): two
+  instances with keys of their own refuse each other's sign-ins, and every webhook.
 - **TLS:** terminate it at the load balancer. The local nginx listens on plain HTTP. Spring
-  Security adds HSTS only to requests that arrived over HTTPS.
+  Security adds HSTS only to requests that arrived over HTTPS. In the VM deployment Caddy
+  terminates it, redirects plain HTTP, and sets HSTS on every answer (December 2026).
 
 ## A03 Injection
 
@@ -94,7 +97,12 @@ and hand out money.
 
 **Checked, and fine.**
 - **Headers:** every answer carries `X-Content-Type-Options: nosniff`,
-  `X-Frame-Options: DENY` and `Cache-Control: no-store`.
+  `X-Frame-Options: DENY` and `Cache-Control: no-store`. Behind Caddy (`infra/deploy/Caddyfile`)
+  also HSTS, `Referrer-Policy: strict-origin-when-cross-origin` (the live map's tiles need a
+  Referer), a `Permissions-Policy` refusing camera, microphone, location and payment, and
+  `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` wherever the backend set
+  none, which leaves the live map's own. Added in December 2026, and checked with `caddy:2.10` in
+  front of the demo: each header once, and the WebSocket still upgrades.
 - **CORS:** there is no CORS configuration, so browsers keep other origins out
   (`SecurityHeadersTest`).
 - **Errors:** an unexpected exception answers a generic 500; its message and stack stay in the
@@ -112,8 +120,11 @@ Spring Boot's BOM and skipped every package, so the list came from `mvn dependen
 | Jackson 3.1.5 (`tools.jackson`) | 5 high/moderate, mostly denial of service on crafted input | 3.1.7 |
 | Jackson 2.21.5 (`com.fasterxml`) | the same, in the 2.x line | 2.21.7 |
 | lz4-java 1.10.1 (Kafka client) | 6, one high: native library extraction to a shared temp directory | 1.11.4 |
+| OpenTelemetry 1.62.0 | 1 moderate: quadratic CPU parsing a request's W3C `tracestate` header | 1.68.0 |
+| snappy-java 1.1.10.7 (Kafka client) | 3, two high: heap overflow and unbounded allocation decompressing crafted input | 1.1.10.12 |
 
-After the upgrades: 239 packages, none with a known vulnerability. Each version is the newest
+The last two were found in the December 2026 audit, which checked 322 packages, test scope
+included. After the upgrades: none with a known vulnerability. Each version is the newest
 fixed release at least two weeks old. They are set in the root `pom.xml`, to be dropped once
 Spring Boot's own versions catch up. Dependabot checks weekly.
 
@@ -141,6 +152,16 @@ the number is taken.
 - **What closes it:** verifying the phone by OTP before answering, which is outside this
   project's scope.
 
+**Found, and changed (December 2026): a long password answered 500.** Sign-up allows 72
+characters, but BCrypt reads 72 bytes and Spring Security 7 refuses more, so a password of
+symbols or accented letters, such as thirty `€`, failed with an internal error. Sign-up now
+answers `PASSWORD_TOO_LONG` (400), and the web app says so under the password. A login with one
+was already refused as a wrong password (`PasswordsLongerThan72Bytes`).
+
+**Deferred: no CAPTCHA on sign-up.** The per-address limit, 3 sign-ups an hour, slows one
+machine; many addresses can still create accounts in bulk. Cloudflare Turnstile on sign-up is the
+plan once the web app is served publicly: it needs the owner's site keys.
+
 **Found earlier.** In the Phase 9 review, the per-address limit trusted a client-written
 `X-Forwarded-For`, so any client could claim a new address per request. Fixed then: the address
 is the socket's, resolved by Tomcat from trusted proxies only.
@@ -164,6 +185,11 @@ is the socket's, resolved by Tomcat from trusted proxies only.
 - **Masking:** never a password, token, OTP or full phone number. `LogMaskingIntegrationTest`
   runs a whole trip at DEBUG, wrong password and wrong OTP included, and checks the output.
 - **Alerts:** five Prometheus alerts, tested with `promtool`.
+- **Admin actions:** every admin's write to the admin API, failed ones included, is a row of
+  `admin_actions`: who, the method and path, the answer, the address and when. Database triggers
+  refuse to change or remove one (V17, `AdminActionLogIntegrationTest`). Anyone else's try is
+  refused with a 403 and not recorded: otherwise any rider could fill the table. Before December
+  2026 there were only log lines, rotated away, and approving a driver did not name the admin.
 
 **Accepted risk.** Spring logs at ERROR every STOMP frame a client is not allowed to send. A
 misbehaving client can therefore add error lines. Hiding that logger would hide real failures
