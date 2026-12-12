@@ -257,12 +257,15 @@ class SecurityMatrixTest {
         row(HttpMethod.GET, SURGE, Caller.ADMIN, 200),
         row(HttpMethod.POST, SURGE + "/overrides", Caller.ANONYMOUS, 401),
         row(HttpMethod.POST, SURGE + "/overrides", Caller.RIDER, 403),
+        row(HttpMethod.POST, SURGE + "/overrides", Caller.DRIVER, 403),
         row(HttpMethod.POST, SURGE + "/overrides", Caller.ADMIN, 201),
         row(HttpMethod.DELETE, SURGE + "/overrides/tdr1v9", Caller.ANONYMOUS, 401),
         row(HttpMethod.DELETE, SURGE + "/overrides/tdr1v9", Caller.DRIVER, 403),
+        row(HttpMethod.DELETE, SURGE + "/overrides/tdr1v9", Caller.RIDER, 403),
         row(HttpMethod.DELETE, SURGE + "/overrides/tdr1v9", Caller.ADMIN, 204),
         row(HttpMethod.POST, SURGE + "/kill-switch", Caller.ANONYMOUS, 401),
         row(HttpMethod.POST, SURGE + "/kill-switch", Caller.RIDER, 403),
+        row(HttpMethod.POST, SURGE + "/kill-switch", Caller.DRIVER, 403),
         row(HttpMethod.POST, SURGE + "/kill-switch", Caller.ADMIN, 200),
 
         // --- flagged trips (Phase 6): ADMIN only ---
