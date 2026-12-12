@@ -169,6 +169,7 @@ Terminal states: `COMPLETED`, `CANCELLED`, `NO_DRIVER_FOUND`. Any other transiti
 - `rate_cards` — id, vehicle_type, version, base_paise, per_km_paise, per_min_paise, min_fare_paise, waiting_per_min_paise, cancellation_fee_paise, effective_from; unique (vehicle_type, version)
 - `surge_overrides` — cell (PK), multiplier (CHECK ≥ 1), expires_at
 - `surge_switch` — one row: off (the kill switch)
+- `admin_actions` — id, actor_id, method, path, status, ip, occurred_at; append-only (triggers)
 - `trips` — id, rider_id, driver_id, vehicle_type, status, pickup/drop lat/lng, pickup/drop name (optional, display only), quoted_fare_paise, surge_multiplier, rate_card_id (snapshot of rates used), payment_method (WALLET/CASH), payment_status (UNPAID/PAID/PENDING_SETTLEMENT/REFUNDED), otp, otp_attempts, otp_locked_until, final_fare_paise, distance_m, duration_s, cancelled_by, cancel_reason, cancellation_fee_paise, per-state timestamps, flagged_reason, version
   - `UNIQUE (rider_id) WHERE status IN ('REQUESTED','DRIVER_ASSIGNED','DRIVER_ARRIVED','IN_PROGRESS')` — one active trip per rider
   - `UNIQUE (driver_id) WHERE status IN ('DRIVER_ASSIGNED','DRIVER_ARRIVED','IN_PROGRESS')` — one active trip per driver
