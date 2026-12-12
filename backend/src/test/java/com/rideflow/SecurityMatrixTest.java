@@ -8,24 +8,31 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.rideflow.identity.Role;
 import com.rideflow.identity.internal.AuthService;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.PathContainer;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
  * Every endpoint against every caller.
@@ -73,6 +80,10 @@ class SecurityMatrixTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private AuthService auth;
   @Autowired private JdbcTemplate jdbc;
+
+  @Autowired
+  @Qualifier("requestMappingHandlerMapping")
+  private RequestMappingHandlerMapping mappings;
 
   private String riderToken;
   private String driverToken;
@@ -291,6 +302,65 @@ class SecurityMatrixTest {
 
   private static Arguments row(HttpMethod method, String path, Caller caller, int expectedStatus) {
     return Arguments.of(method, path, caller, expectedStatus);
+  }
+
+  /** Routes with no row, each on purpose. */
+  private static final Set<String> NOT_IN_THE_MATRIX =
+      Set.of(
+          // Open to anyone by design: how a caller gets, renews or ends a token
+          // (AuthIntegrationTest).
+          "POST /api/v1/auth/register/rider",
+          "POST /api/v1/auth/register/driver",
+          "POST /api/v1/auth/refresh",
+          "POST /api/v1/auth/logout",
+          // Spring's own error page.
+          "ANY /error",
+          // The mock gateway's page: off unless turned on, and never in prod (application.yml).
+          "POST /mock-gateway/payments/{gatewayRef}/pay",
+          // API docs: off in prod (application-prod.yml).
+          "GET /v3/api-docs",
+          "GET /v3/api-docs.yaml",
+          "GET /v3/api-docs/swagger-config",
+          "GET /swagger-ui.html",
+          // A controller the tests themselves add.
+          "POST /__test__/echo");
+
+  /**
+   * The matrix against the application's own routes: a route added without a row fails here, the
+   * omission the matrix exists to catch. The admin's reject went unchecked until December 2026.
+   */
+  @Test
+  void hasARowForEveryRoute() {
+    List<Arguments> rows = matrix().toList();
+    List<String> missing = new ArrayList<>();
+    mappings
+        .getHandlerMethods()
+        .keySet()
+        .forEach(
+            info -> {
+              var methods = info.getMethodsCondition().getMethods();
+              for (var pattern : info.getPathPatternsCondition().getPatterns()) {
+                for (String method :
+                    methods.isEmpty()
+                        ? List.of("ANY")
+                        : methods.stream().map(Enum::name).toList()) {
+                  boolean covered =
+                      rows.stream()
+                          .anyMatch(
+                              row ->
+                                  (method.equals("ANY")
+                                          || ((HttpMethod) row.get()[0]).name().equals(method))
+                                      && pattern.matches(
+                                          PathContainer.parsePath(
+                                              ((String) row.get()[1]).split("\\?")[0])));
+                  String route = method + " " + pattern.getPatternString();
+                  if (!covered && !NOT_IN_THE_MATRIX.contains(route)) {
+                    missing.add(route);
+                  }
+                }
+              }
+            });
+    assertThat(missing).as("routes with no row in the matrix").isEmpty();
   }
 
   @ParameterizedTest(name = "{1} as {2} -> {3}")
