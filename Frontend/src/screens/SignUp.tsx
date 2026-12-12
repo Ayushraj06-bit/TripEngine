@@ -84,6 +84,8 @@ export function SignUp() {
         setErrors({ phone: described.message });
       } else if (described.code === 'PHONE_INVALID') {
         setErrors({ phone: described.message });
+      } else if (described.code === 'PASSWORD_TOO_LONG') {
+        setErrors({ password: described.message });
       } else if (described.code === 'VALIDATION_FAILED' && Object.keys(fieldErrors(error)).length) {
         setErrors(fieldErrors(error));
       } else {

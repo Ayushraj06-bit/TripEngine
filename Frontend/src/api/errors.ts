@@ -99,6 +99,11 @@ export const ERROR_COPY: Readonly<Record<string, Copy>> = {
     message: 'An account already uses this number. Sign in instead.',
     recovery: 'sign-in',
   },
+  // 72 characters can still be too long: symbols and accented letters take more room.
+  PASSWORD_TOO_LONG: {
+    message: 'This password is too long. Use a shorter one, or fewer symbols and accented letters.',
+    recovery: 'edit',
+  },
   FORBIDDEN: { message: 'This account can’t do that.', recovery: 'none' },
 
   // Generic request problems
