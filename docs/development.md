@@ -346,7 +346,7 @@ rather than surviving review.
 
 ## Stack
 
-Java 21 · Spring Boot 4.1.1 · Spring Modulith 2.1.1 · PostgreSQL 17 with Flyway ·
+Java 21 · Spring Boot 4.1.3 · Spring Modulith 2.1.1 · PostgreSQL 17 with Flyway ·
 Redis 7 · Kafka 4 (KRaft) · Spring Security with OAuth2 resource server ·
 WebSocket/STOMP · Testcontainers 2 · Micrometer, Prometheus, OpenTelemetry, Grafana.
 
