@@ -37,6 +37,10 @@ export default defineConfig({
     // A process per test file. vmThreads was twice as fast here, but now and then let a request
     // past MSW to the real network: a suite that is sometimes wrong is not worth the seconds.
     pool: 'forks',
+    // A process per core starves a laptop of memory: some never start, and screens load too late.
+    ...(process.env.CI ? {} : { maxWorkers: 4 }),
+    // Longer than the wait for one element (src/test/setup.ts), so that can say what it missed.
+    testTimeout: 15_000,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
