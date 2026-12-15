@@ -119,7 +119,7 @@ Spring Boot's BOM and skipped every package, so the list came from `mvn dependen
 | Tomcat 11.0.24 | 3 critical: CVE-2026-65905, -65182, -68525 (authentication bypass, access control) | 11.0.27 |
 | Jackson 3.1.5 (`tools.jackson`) | 5 high/moderate, mostly denial of service on crafted input | 3.1.7 |
 | Jackson 2.21.5 (`com.fasterxml`) | the same, in the 2.x line | 2.21.7 |
-| lz4-java 1.10.1 (Kafka client) | 6, one high: native library extraction to a shared temp directory | 1.11.4 |
+| lz4-java 1.10.1 (Kafka client) | 6, one high: native library extraction to a shared temp directory | 1.15.0 |
 | OpenTelemetry 1.62.0 | 1 moderate: quadratic CPU parsing a request's W3C `tracestate` header | 1.68.0 |
 | snappy-java 1.1.10.7 (Kafka client) | 3, two high: heap overflow and unbounded allocation decompressing crafted input | 1.1.10.12 |
 
